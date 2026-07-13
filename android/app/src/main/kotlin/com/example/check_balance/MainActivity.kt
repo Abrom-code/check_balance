@@ -1,0 +1,44 @@
+package com.example.check_balance
+
+import androidx.annotation.NonNull
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private val CHANNEL = "ussd_channel"
+    private lateinit var ussdHandler: UssdHandler
+
+    override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        ussdHandler = UssdHandler(applicationContext)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "sendUssd" -> {
+                    val code = call.argument<String>("code")
+                    val subscriptionId = call.argument<Int>("subscriptionId")
+                    if (code != null) {
+                        ussdHandler.sendUssd(code, subscriptionId) { success, message ->
+                            val response = mapOf("success" to success, "message" to message)
+                            result.success(response)
+                        }
+                    } else {
+                        result.error("INVALID_ARGUMENT", "USSD code is required", null)
+                    }
+                }
+                "getActiveSubscriptions" -> {
+                    val subscriptions = ussdHandler.getActiveSubscriptions()
+                    result.success(subscriptions)
+                }
+                "isPhoneCallActive" -> {
+                    val isActive = ussdHandler.isCallActive()
+                    result.success(isActive)
+                }
+                else -> {
+                    result.notImplemented()
+                }
+            }
+        }
+    }
+}
