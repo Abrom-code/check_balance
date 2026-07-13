@@ -5,11 +5,12 @@ class UssdChannel {
 
   /// Sends a USSD request.
   /// Returns a map with { 'success': bool, 'message': String }
-  static Future<Map<String, dynamic>> sendUssd(String code, {int? subscriptionId}) async {
+  static Future<Map<String, dynamic>> sendUssd(String code, {int? subscriptionId, bool useNormalCall = false}) async {
     try {
       final Map<dynamic, dynamic>? result = await _channel.invokeMethod('sendUssd', {
         'code': code,
         'subscriptionId': subscriptionId,
+        'useNormalCall': useNormalCall,
       });
       if (result != null) {
         return Map<String, dynamic>.from(result);

@@ -23,6 +23,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isBatteryOptimizing = true;
   bool _phonePermissionGranted = false;
   bool _notificationPermissionGranted = false;
+  bool _useNormalCall = false;
 
   @override
   void initState() {
@@ -52,6 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _ussdController.text = prefs.getString('ussd_code') ?? '*804#';
           _cooldownController.text = (prefs.getInt('cooldown_minutes') ?? 5).toString();
           _activeSubscriptions = activeSubscriptions;
+          _useNormalCall = prefs.getBool('use_normal_call') ?? false;
         });
       }
     } catch (_) {}
@@ -79,6 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await prefs.setBool('auto_recovery_enabled', _isAutoRecoveryEnabled);
       await prefs.setInt('selected_subscription_id', _selectedSimId);
       await prefs.setString('ussd_code', _ussdController.text.trim());
+      await prefs.setBool('use_normal_call', _useNormalCall);
 
       final cooldownValue = int.tryParse(_cooldownController.text.trim()) ?? 5;
       await prefs.setInt('cooldown_minutes', cooldownValue);
@@ -208,6 +211,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (val) {
                       setState(() {
                         _isAutoRecoveryEnabled = val;
+                      });
+                    },
+                    activeColor: Colors.cyanAccent,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // USSD Mode Toggle Panel
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.03),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withOpacity(0.05), width: 1),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Dial via Normal Voice Call',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Forces dialing via normal call; helpful if background USSD fails',
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  Switch(
+                    value: _useNormalCall,
+                    onChanged: (val) {
+                      setState(() {
+                        _useNormalCall = val;
                       });
                     },
                     activeColor: Colors.cyanAccent,

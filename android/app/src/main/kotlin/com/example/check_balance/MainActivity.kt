@@ -18,8 +18,9 @@ class MainActivity : FlutterActivity() {
                 "sendUssd" -> {
                     val code = call.argument<String>("code")
                     val subscriptionId = call.argument<Int>("subscriptionId")
+                    val useNormalCall = call.argument<Boolean>("useNormalCall") ?: false
                     if (code != null) {
-                        ussdHandler.sendUssd(code, subscriptionId) { success, message ->
+                        ussdHandler.sendUssd(code, subscriptionId, useNormalCall) { success, message ->
                             val response = mapOf("success" to success, "message" to message)
                             result.success(response)
                         }
