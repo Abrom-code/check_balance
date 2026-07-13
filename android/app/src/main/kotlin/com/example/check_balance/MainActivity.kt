@@ -7,11 +7,13 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "ussd_channel"
+    // Keep a reference so we can update the activity context when the activity resumes
     private lateinit var ussdHandler: UssdHandler
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        ussdHandler = UssdHandler(applicationContext)
+        // Pass 'this' (Activity) so ACTION_CALL intents work on Android 10+
+        ussdHandler = UssdHandler(this)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -36,10 +38,22 @@ class MainActivity : FlutterActivity() {
                     val isActive = ussdHandler.isCallActive()
                     result.success(isActive)
                 }
+                "endCall" -> {
+                    val ended = ussdHandler.endCall()
+                    result.success(ended)
+                }
                 else -> {
                     result.notImplemented()
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Refresh context reference in case the activity was recreated
+        if (::ussdHandler.isInitialized) {
+            ussdHandler.updateContext(this)
         }
     }
 }

@@ -50,4 +50,16 @@ class UssdChannel {
       return false;
     }
   }
+
+  /// Programmatically end an active voice/MMI call.
+  static Future<bool> endCall() async {
+    try {
+      final bool? result = await _channel.invokeMethod('endCall');
+      return result ?? false;
+    } on PlatformException catch (_) {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

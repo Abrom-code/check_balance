@@ -335,7 +335,7 @@ class UssdService {
     }
   }
 
-  static Future<bool> performManualTrigger() async {
+  static Future<Map<String, dynamic>> performManualTrigger() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 
@@ -402,6 +402,6 @@ class UssdService {
       await prefs.setBool('is_recovery_failed_completely', false);
     }
 
-    return success;
+    return {'success': success, 'message': responseMsg};
   }
 }

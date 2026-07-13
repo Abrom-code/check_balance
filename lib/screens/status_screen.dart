@@ -177,28 +177,213 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
   }
 
   Future<void> _triggerManualRecovery() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ussdCode = prefs.getString('ussd_code') ?? '*804#';
+    final targetSIM = _selectedSimInfo;
+
     setState(() {
       _isManualTriggering = true;
     });
 
-    final success = await UssdService.performManualTrigger();
+    bool hasStarted = false;
+    String status = 'Dialing...';
+    bool isCallRunning = true;
+    String resultMsg = '';
+    bool success = false;
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            success ? 'Manual recovery USSD sent successfully!' : 'Manual recovery USSD failed to dial.',
-            style: const TextStyle(color: Colors.white),
-          ),
-          backgroundColor: success ? Colors.teal : Colors.redAccent,
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: const Color(0xFF141A2E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(24),
+          topRight: Radius.circular(24),
         ),
-      );
-      setState(() {
-        _isManualTriggering = false;
-      });
-      _loadStateData();
-      _checkInternetConnection();
-    }
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            if (!hasStarted) {
+              hasStarted = true;
+              UssdService.performManualTrigger().then((res) {
+                if (mounted) {
+                  setModalState(() {
+                    isCallRunning = false;
+                    success = res['success'] ?? false;
+                    resultMsg = res['message'] ?? 'Unknown response';
+                    status = success ? 'Completed' : 'Failed';
+                  });
+                  _loadStateData();
+                  _checkInternetConnection();
+                }
+              }).catchError((err) {
+                if (mounted) {
+                  setModalState(() {
+                    isCallRunning = false;
+                    success = false;
+                    resultMsg = err.toString();
+                    status = 'Error';
+                  });
+                  _loadStateData();
+                  _checkInternetConnection();
+                }
+              });
+            }
+
+            return Container(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Drag Handle
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  
+                  // Pulse Status Indicator
+                  if (isCallRunning)
+                    const Center(
+                      child: SizedBox(
+                        width: 60,
+                        height: 60,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 4,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.cyanAccent),
+                        ),
+                      ),
+                    )
+                  else
+                    Icon(
+                      status == 'Completed'
+                          ? Icons.check_circle
+                          : (status == 'Call Ended' ? Icons.info_outline : Icons.error_outline),
+                      color: status == 'Completed'
+                          ? Colors.tealAccent
+                          : (status == 'Call Ended' ? Colors.orangeAccent : Colors.redAccent),
+                      size: 64,
+                    ),
+                  const SizedBox(height: 20),
+
+                  // Call Metadata Details
+                  Text(
+                    isCallRunning ? 'USSD Session Active' : 'Session $status',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Dialing $ussdCode via $targetSIM',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.white.withOpacity(0.6),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Response Details
+                  if (!isCallRunning && resultMsg.isNotEmpty) ...[
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Response / Status Details:',
+                        style: TextStyle(color: Colors.grey, fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(maxHeight: 120),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.black38,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white10),
+                      ),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          resultMsg,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            color: Colors.greenAccent,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+
+                  // Action Buttons
+                  if (isCallRunning)
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        await UssdChannel.endCall();
+                        if (mounted) {
+                          setModalState(() {
+                            isCallRunning = false;
+                            status = 'Call Ended';
+                            resultMsg = 'The USSD call was ended programmatically.';
+                          });
+                          _loadStateData();
+                          _checkInternetConnection();
+                        }
+                      },
+                      icon: const Icon(Icons.call_end, size: 18),
+                      label: const Text('End Call'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.redAccent,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 4,
+                      ),
+                    )
+                  else
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.cyan,
+                        foregroundColor: Colors.black,
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 4,
+                      ),
+                      child: const Text('Dismiss'),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    ).then((_) {
+      if (mounted) {
+        setState(() {
+          _isManualTriggering = false;
+        });
+      }
+    });
   }
 
   @override

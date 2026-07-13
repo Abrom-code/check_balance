@@ -1,74 +1,46 @@
 package com.example.check_balance
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.telephony.TelephonyManager
 import android.telephony.SubscriptionManager
 import android.telecom.TelecomManager
-import android.telecom.PhoneAccountHandle
 
-class UssdHandler(private val context: Context) {
+class UssdHandler(private var context: Context) {
+
+    /** Allow MainActivity to refresh the context reference after activity recreation. */
+    fun updateContext(newContext: Context) {
+        context = newContext
+    }
+
+    // -------------------------------------------------------------------------
+    // Normal-call (visible dialler) path
+    // -------------------------------------------------------------------------
 
     fun dialUssdNormalCall(code: String, subscriptionId: Int?): Boolean {
-        try {
-            val encodedCode = Uri.encode(code)
+        // Open the system phone app and immediately place the call.
+        // ACTION_CALL requires CALL_PHONE permission and directly initiates
+        // the call — no user tap needed, same as tapping a tel: link.
+        return try {
             val intent = Intent(Intent.ACTION_CALL).apply {
-                data = Uri.parse("tel:$encodedCode")
+                data = Uri.fromParts("tel", code, null)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
-
-            if (subscriptionId != null && subscriptionId != -1) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
-                    val subscriptionManager = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
-                    if (telecomManager != null && subscriptionManager != null) {
-                        try {
-                            val activeList = subscriptionManager.activeSubscriptionInfoList
-                            if (activeList != null) {
-                                for (info in activeList) {
-                                    if (info.subscriptionId == subscriptionId) {
-                                        val iccId = info.iccId ?: ""
-                                        val list = telecomManager.callCapablePhoneAccounts
-                                        for (handle in list) {
-                                            if (handle.id == subscriptionId.toString() || 
-                                                (iccId.isNotEmpty() && handle.id.contains(iccId))) {
-                                                intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
-                                                break
-                                            }
-                                        }
-                                        val slotIndex = info.simSlotIndex
-                                        intent.putExtra("com.android.phone.force.slot", true)
-                                        intent.putExtra("Cdma_Subscription", subscriptionId)
-                                        intent.putExtra("subscription", subscriptionId.toLong())
-                                        intent.putExtra("phone", subscriptionId)
-                                        intent.putExtra("slot", slotIndex)
-                                        intent.putExtra("simSlot", slotIndex)
-                                        intent.putExtra("simId", subscriptionId)
-                                        break
-                                    }
-                                }
-                            }
-                        } catch (e: SecurityException) {
-                            // ignore
-                        }
-                    }
-                } else {
-                    intent.putExtra("com.android.phone.force.slot", true)
-                    intent.putExtra("subscription", subscriptionId.toLong())
-                    intent.putExtra("phone", subscriptionId)
-                }
-            }
-
-            context.startActivity(intent)
-            return true
+            // Must start from the Activity context on Android 10+
+            val startContext = if (context is Activity) context else context.applicationContext
+            startContext.startActivity(intent)
+            true
         } catch (e: Exception) {
-            return false
+            false
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Silent background USSD path (Android 8+) with normal-call fallback
+    // -------------------------------------------------------------------------
 
     fun sendUssd(
         code: String,
@@ -76,79 +48,27 @@ class UssdHandler(private val context: Context) {
         useNormalCall: Boolean,
         onResult: (success: Boolean, message: String) -> Unit
     ) {
-        if (useNormalCall || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            val success = dialUssdNormalCall(code, subscriptionId)
-            if (success) {
-                onResult(true, "Normal SIM call initiated.")
-            } else {
-                onResult(false, "Failed to initiate normal SIM call.")
-            }
+        // TelephonyManager.sendUssdRequest() only works for apps that are the
+        // default dialler or privileged system apps — it will always return
+        // USSD_RETURN_FAILURE (-1) for regular apps.  We therefore always use
+        // the normal-call path, which opens the system dialler with the full
+        // USSD code (including the '#') and lets the carrier process it.
+        if (isCallActive()) {
+            onResult(false, "Cannot dial USSD during an active call")
             return
         }
 
-        try {
-            if (isCallActive()) {
-                onResult(false, "Cannot dial USSD during an active call")
-                return
-            }
-
-            val baseTm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-            val tm = if (subscriptionId != null && subscriptionId != -1) {
-                baseTm.createForSubscriptionId(subscriptionId)
-            } else {
-                val defaultDataSubId = getDefaultDataSubId()
-                if (defaultDataSubId != -1) {
-                    baseTm.createForSubscriptionId(defaultDataSubId)
-                } else {
-                    baseTm
-                }
-            }
-
-            tm.sendUssdRequest(code, object : TelephonyManager.UssdResponseCallback() {
-                override fun onReceiveUssdResponse(
-                    telephonyManager: TelephonyManager,
-                    request: String,
-                    response: CharSequence
-                ) {
-                    onResult(true, response.toString())
-                }
-
-                override fun onReceiveUssdResponseFailed(
-                    telephonyManager: TelephonyManager,
-                    request: String,
-                    failureCode: Int
-                ) {
-                    // Try to fall back to normal call
-                    val success = dialUssdNormalCall(code, subscriptionId)
-                    if (success) {
-                        onResult(true, "Background USSD failed ($failureCode). Fell back to normal call.")
-                    } else {
-                        val failureMessage = when (failureCode) {
-                            TelephonyManager.USSD_RETURN_FAILURE -> "USSD Return Failure"
-                            else -> "USSD failed with code $failureCode"
-                        }
-                        onResult(false, failureMessage)
-                    }
-                }
-            }, Handler(Looper.getMainLooper()))
-        } catch (e: SecurityException) {
-            // Try to fall back to normal call on SecurityException
-            val success = dialUssdNormalCall(code, subscriptionId)
-            if (success) {
-                onResult(true, "SecurityException: ${e.message}. Fell back to normal call.")
-            } else {
-                onResult(false, "SecurityException: Phone permission denied. " + e.message)
-            }
-        } catch (e: Exception) {
-            // Try to fall back to normal call on other Exception
-            val success = dialUssdNormalCall(code, subscriptionId)
-            if (success) {
-                onResult(true, "Exception: ${e.message}. Fell back to normal call.")
-            } else {
-                onResult(false, "Exception: " + e.message)
-            }
+        val success = dialUssdNormalCall(code, subscriptionId)
+        if (success) {
+            onResult(true, "Normal SIM call initiated.")
+        } else {
+            onResult(false, "Failed to initiate normal SIM call.")
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Call state helpers
+    // -------------------------------------------------------------------------
 
     fun isCallActive(): Boolean {
         return try {
@@ -164,6 +84,29 @@ class UssdHandler(private val context: Context) {
             false
         }
     }
+
+    fun endCall(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+                if (telecomManager != null) {
+                    @Suppress("DEPRECATION", "MissingPermission")
+                    telecomManager.endCall()
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Subscription helpers
+    // -------------------------------------------------------------------------
 
     fun getDefaultDataSubId(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
