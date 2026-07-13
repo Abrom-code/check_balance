@@ -185,9 +185,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
+                color: Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.05), width: 1),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.05), width: 1),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -213,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _isAutoRecoveryEnabled = val;
                       });
                     },
-                    activeColor: Colors.cyanAccent,
+                    activeThumbColor: Colors.cyanAccent,
                   ),
                 ],
               ),
@@ -224,9 +224,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
+                color: Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.05), width: 1),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.05), width: 1),
               ),
               child: Row(
                 children: [
@@ -253,7 +253,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _useNormalCall = val;
                       });
                     },
-                    activeColor: Colors.cyanAccent,
+                    activeThumbColor: Colors.cyanAccent,
                   ),
                 ],
               ),
@@ -264,9 +264,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
+                color: Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.05), width: 1),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.05), width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,9 +390,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.02),
+                color: Colors.white.withValues(alpha: 0.02),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.04), width: 1),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.04), width: 1),
               ),
               child: Column(
                 children: [
@@ -456,7 +456,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 4),
               Text(
                 description,
-                style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.6)),
+                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.6)),
               ),
             ],
           ),

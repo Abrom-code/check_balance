@@ -241,9 +241,12 @@ class UssdService {
       }
     }
 
+    final useNormalCall = prefs.getBool('use_normal_call') ?? false;
+
     final result = await UssdChannel.sendUssd(
       ussdCode,
       subscriptionId: finalSubId,
+      useNormalCall: useNormalCall,
     );
     final success = result['success'] ?? false;
     final responseMsg = result['message'] ?? 'Unknown response';

@@ -109,14 +109,14 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
       String simText = 'No Active SIM Detected';
       if (subs.isNotEmpty) {
         if (selectedSubId == -1) {
-          final defaultSub = subs.firstWhere((s) => s['isDefaultData'] == true, orElse: () => {});
+          final defaultSub = subs.firstWhere((s) => s['isDefaultData'] == true, orElse: () => <String, dynamic>{});
           if (defaultSub.isNotEmpty) {
             simText = 'Default Data SIM: ${defaultSub['carrierName']} (Slot ${defaultSub['simSlotIndex'] + 1})';
           } else {
             simText = 'SIM 1: ${subs.first['carrierName']} (Slot ${subs.first['simSlotIndex'] + 1})';
           }
         } else {
-          final configuredSub = subs.firstWhere((s) => s['subscriptionId'] == selectedSubId, orElse: () => {});
+          final configuredSub = subs.firstWhere((s) => s['subscriptionId'] == selectedSubId, orElse: () => <String, dynamic>{});
           if (configuredSub.isNotEmpty) {
             simText = '${configuredSub['carrierName']} (Slot ${configuredSub['simSlotIndex'] + 1})';
           } else {
@@ -289,7 +289,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                     'Dialing $ussdCode via $targetSIM',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -455,8 +455,8 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                 Switch(
                   value: _isServiceRunning,
                   onChanged: _toggleService,
-                  activeColor: Colors.cyanAccent,
-                  activeTrackColor: Colors.cyan.withOpacity(0.3),
+                  activeThumbColor: Colors.cyanAccent,
+                  activeTrackColor: Colors.cyan.withValues(alpha: 0.3),
                   inactiveThumbColor: Colors.grey,
                   inactiveTrackColor: Colors.white12,
                 ),
@@ -472,15 +472,15 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF141A2E).withOpacity(0.8),
+                    color: const Color(0xFF141A2E).withValues(alpha: 0.8),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: statusColor.withOpacity(0.3 + 0.3 * _pulseController.value),
+                      color: statusColor.withValues(alpha: 0.3 + 0.3 * _pulseController.value),
                       width: 1.5,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: statusColor.withOpacity(0.1 + 0.1 * _pulseController.value),
+                        color: statusColor.withValues(alpha: 0.1 + 0.1 * _pulseController.value),
                         blurRadius: 15,
                         spreadRadius: 2,
                       ),
@@ -523,7 +523,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                                   statusDesc,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: Colors.white.withOpacity(0.7),
+                                    color: Colors.white.withValues(alpha: 0.7),
                                   ),
                                 ),
                               ],
@@ -541,7 +541,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                           icon: const Icon(Icons.refresh, size: 18),
                           label: const Text('Reset Alert & Resume Monitoring'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.redAccent.withOpacity(0.2),
+                            backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
                             foregroundColor: Colors.white,
                             side: const BorderSide(color: Colors.redAccent, width: 1),
                             shape: RoundedRectangleBorder(
@@ -575,7 +575,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                     padding: const EdgeInsets.all(16),
                     height: 130,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.04),
+                      color: Colors.white.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: Colors.white12, width: 1),
                     ),
@@ -588,7 +588,9 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                             Icon(
                               hasWifi
                                   ? Icons.wifi
-                                  : (hasMobile ? Icons.signal_cellular_4_bar : Icons.signal_cellular_off),
+                                  : (hasMobile
+                                      ? Icons.signal_cellular_4_bar
+                                      : Icons.signal_cellular_off),
                               color: isConnectedToNetwork ? Colors.cyanAccent : Colors.grey,
                               size: 24,
                             ),
@@ -596,7 +598,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
                                 color: isConnectedToNetwork
-                                    ? Colors.cyanAccent.withOpacity(0.1)
+                                    ? Colors.cyanAccent.withValues(alpha: 0.1)
                                     : Colors.white10,
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -636,7 +638,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                     padding: const EdgeInsets.all(16),
                     height: 130,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.04),
+                      color: Colors.white.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: Colors.white12, width: 1),
                     ),
@@ -693,7 +695,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
+                color: Colors.white.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: Colors.white10, width: 1),
               ),
@@ -746,7 +748,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                             borderRadius: BorderRadius.circular(12),
                           ),
                           elevation: 4,
-                          shadowColor: Colors.cyan.withOpacity(0.4),
+                          shadowColor: Colors.cyan.withValues(alpha: 0.4),
                         ),
                       ),
                     ],
@@ -770,7 +772,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04),
+                color: Colors.white.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: Colors.white12, width: 1),
               ),
@@ -780,7 +782,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Text(
                           'No recovery triggers recorded yet.',
-                          style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 14),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 14),
                         ),
                       ),
                     )
@@ -807,7 +809,7 @@ class _StatusScreenState extends State<StatusScreen> with SingleTickerProviderSt
                             ),
                             Text(
                               _formatTime(_lastAttempt!.timestamp),
-                              style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 12),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
                             ),
                           ],
                         ),

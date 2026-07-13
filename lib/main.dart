@@ -27,8 +27,7 @@ void main() async {
   await UssdService.initService();
 
   runApp(const MyApp());
-}
-class MyApp extends StatelessWidget {
+}class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
@@ -250,7 +249,7 @@ class _MainLayoutState extends State<MainLayout> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 12),
-                    color: Colors.redAccent.withOpacity(0.9),
+                    color: Colors.redAccent.withValues(alpha: 0.9),
                     child: Row(
                       children: [
                         const Icon(Icons.warning_amber_rounded,
@@ -300,7 +299,7 @@ class _MainLayoutState extends State<MainLayout> {
             color: const Color(0xFF0F1322),
             border: Border(
               top: BorderSide(
-                  color: Colors.white.withOpacity(0.04), width: 1),
+                  color: Colors.white.withValues(alpha: 0.04), width: 1),
             ),
           ),
           child: BottomNavigationBar(

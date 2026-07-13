@@ -133,7 +133,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   hintStyle: const TextStyle(color: Colors.grey),
                   prefixIcon: const Icon(Icons.search, color: Colors.grey),
                   filled: true,
-                  fillColor: Colors.white.withOpacity(0.04),
+                  fillColor: Colors.white.withValues(alpha: 0.04),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide.none,
@@ -180,7 +180,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           Center(
                             child: Text(
                               'No logs matching filters found.',
-                              style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 16),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 16),
                             ),
                           ),
                         ],
@@ -216,10 +216,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? accentColor.withOpacity(0.15) : Colors.white.withOpacity(0.02),
+            color: isSelected ? accentColor.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.02),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? accentColor.withOpacity(0.5) : Colors.white.withOpacity(0.05),
+              color: isSelected ? accentColor.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.05),
               width: 1,
             ),
           ),
@@ -243,10 +243,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.03),
+        color: Colors.white.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: log.success ? Colors.teal.withOpacity(0.2) : Colors.redAccent.withOpacity(0.2),
+          color: log.success ? Colors.teal.withValues(alpha: 0.2) : Colors.redAccent.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -275,7 +275,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    'SIM ${log.subscriptionId! + 1}',
+                    'SIM ${log.subscriptionId}',
                     style: const TextStyle(fontSize: 9, color: Colors.white70, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -283,7 +283,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               const Spacer(),
               Text(
                 _formatDateTime(log.timestamp),
-                style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.5)),
+                style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.5)),
               ),
             ],
           ),
@@ -310,14 +310,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
             decoration: BoxDecoration(
               color: Colors.black12,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.04), width: 1),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.04), width: 1),
             ),
             child: Text(
               log.message,
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 12,
-                color: log.success ? Colors.tealAccent : Colors.redAccent.withOpacity(0.8),
+                color: log.success ? Colors.tealAccent : Colors.redAccent.withValues(alpha: 0.8),
               ),
             ),
           ),
