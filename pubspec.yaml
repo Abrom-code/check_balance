@@ -39,6 +39,8 @@ dependencies:
   flutter_foreground_task: ^7.2.1
   shared_preferences: ^2.2.2
   http: ^1.2.0
+  ussd_channel:
+    path: ./ussd_channel
 
 dev_dependencies:
   flutter_test:

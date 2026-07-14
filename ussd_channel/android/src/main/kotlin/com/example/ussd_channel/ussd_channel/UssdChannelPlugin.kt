@@ -1,4 +1,4 @@
-package com.example.check_balance
+package com.example.ussd_channel.ussd_channel
 
 import android.app.Activity
 import android.content.Context
@@ -8,39 +8,83 @@ import android.os.Build
 import android.telephony.TelephonyManager
 import android.telephony.SubscriptionManager
 import android.telecom.TelecomManager
+import androidx.annotation.NonNull
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.MethodChannel.MethodCallHandler
+import io.flutter.plugin.common.MethodChannel.Result
 
-class UssdHandler(private var context: Context) {
+/** UssdChannelPlugin */
+class UssdChannelPlugin :
+    FlutterPlugin,
+    MethodCallHandler {
+    private lateinit var channel: MethodChannel
+    private lateinit var context: Context
+    private lateinit var ussdHandler: UssdHandler
 
-    /** Allow MainActivity to refresh the context reference after activity recreation. */
-    fun updateContext(newContext: Context) {
-        context = newContext
+    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        context = flutterPluginBinding.applicationContext
+        ussdHandler = UssdHandler(context)
+        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "ussd_channel")
+        channel.setMethodCallHandler(this)
     }
 
-    // -------------------------------------------------------------------------
-    // Normal-call (visible dialler) path
-    // -------------------------------------------------------------------------
+    override fun onMethodCall(
+        call: MethodCall,
+        result: Result
+    ) {
+        when (call.method) {
+            "sendUssd" -> {
+                val code = call.argument<String>("code")
+                val subscriptionId = call.argument<Int>("subscriptionId")
+                val useNormalCall = call.argument<Boolean>("useNormalCall") ?: false
+                if (code != null) {
+                    ussdHandler.sendUssd(code, subscriptionId, useNormalCall) { success, message ->
+                        val response = mapOf("success" to success, "message" to message)
+                        result.success(response)
+                    }
+                } else {
+                    result.error("INVALID_ARGUMENT", "USSD code is required", null)
+                }
+            }
+            "getActiveSubscriptions" -> {
+                val subscriptions = ussdHandler.getActiveSubscriptions()
+                result.success(subscriptions)
+            }
+            "isPhoneCallActive" -> {
+                val isActive = ussdHandler.isCallActive()
+                result.success(isActive)
+            }
+            "endCall" -> {
+                val ended = ussdHandler.endCall()
+                result.success(ended)
+            }
+            else -> {
+                result.notImplemented()
+            }
+        }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        channel.setMethodCallHandler(null)
+    }
+}
+
+class UssdHandler(private val context: Context) {
 
     fun dialUssdNormalCall(code: String, subscriptionId: Int?): Boolean {
-        // Open the system phone app and immediately place the call.
-        // ACTION_CALL requires CALL_PHONE permission and directly initiates
-        // the call — no user tap needed, same as tapping a tel: link.
         return try {
             val intent = Intent(Intent.ACTION_CALL).apply {
                 data = Uri.fromParts("tel", code, null)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
-            // Must start from the Activity context on Android 10+
-            val startContext = if (context is Activity) context else context.applicationContext
-            startContext.startActivity(intent)
+            context.startActivity(intent)
             true
         } catch (e: Exception) {
             false
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Silent background USSD path (Android 8+) with normal-call fallback
-    // -------------------------------------------------------------------------
 
     fun sendUssd(
         code: String,
@@ -48,11 +92,6 @@ class UssdHandler(private var context: Context) {
         useNormalCall: Boolean,
         onResult: (success: Boolean, message: String) -> Unit
     ) {
-        // TelephonyManager.sendUssdRequest() only works for apps that are the
-        // default dialler or privileged system apps — it will always return
-        // USSD_RETURN_FAILURE (-1) for regular apps.  We therefore always use
-        // the normal-call path, which opens the system dialler with the full
-        // USSD code (including the '#') and lets the carrier process it.
         if (isCallActive()) {
             onResult(false, "Cannot dial USSD during an active call")
             return
@@ -65,10 +104,6 @@ class UssdHandler(private var context: Context) {
             onResult(false, "Failed to initiate normal SIM call.")
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Call state helpers
-    // -------------------------------------------------------------------------
 
     fun isCallActive(): Boolean {
         return try {
@@ -103,10 +138,6 @@ class UssdHandler(private var context: Context) {
             false
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Subscription helpers
-    // -------------------------------------------------------------------------
 
     fun getDefaultDataSubId(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

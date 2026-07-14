@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:ui';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:http/http.dart' as http;
@@ -10,17 +11,16 @@ import 'package:check_balance/services/ussd_channel.dart';
 
 @pragma('vm:entry-point')
 void startCallback() {
+  DartPluginRegistrant.ensureInitialized();
   FlutterForegroundTask.setTaskHandler(UssdTaskHandler());
 }
 
 class UssdTaskHandler extends TaskHandler {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   bool _wasOnline = true;
-  SendPort? _sendPort;
 
   @override
   void onStart(DateTime timestamp, SendPort? sendPort) {
-    _sendPort = sendPort;
     _connectivitySubscription =
         Connectivity().onConnectivityChanged.listen((_) => _runCheck());
     _runCheck();
@@ -28,7 +28,6 @@ class UssdTaskHandler extends TaskHandler {
 
   @override
   void onRepeatEvent(DateTime timestamp, SendPort? sendPort) {
-    _sendPort = sendPort;
     _runCheck();
   }
 
@@ -117,12 +116,74 @@ class UssdTaskHandler extends TaskHandler {
     // Stamp immediately to prevent double-triggering
     await prefs.setInt('last_attempt_timestamp', nowMs);
 
-    // Send to main isolate via SendPort — platform channels only work there
-    _sendPort?.send({
-      'type': 'dial_ussd',
-      'code': ussdCode,
-      'subscriptionId': selectedSubId == -1 ? null : selectedSubId,
-    });
+    final useNormalCall = prefs.getBool('use_normal_call') ?? false;
+
+    String carrier = 'Unknown';
+    int? finalSubId;
+    try {
+      final subs = await UssdChannel.getActiveSubscriptions();
+      if (selectedSubId == -1) {
+        final defaultSub = subs.firstWhere(
+          (s) => s['isDefaultData'] == true,
+          orElse: () => <String, dynamic>{},
+        );
+        if (defaultSub.isNotEmpty) {
+          carrier = defaultSub['carrierName'] ?? 'Unknown';
+          finalSubId = defaultSub['subscriptionId'];
+        } else if (subs.isNotEmpty) {
+          carrier = subs.first['carrierName'] ?? 'Unknown';
+          finalSubId = subs.first['subscriptionId'];
+        }
+      } else {
+        final configuredSub = subs.firstWhere(
+          (s) => s['subscriptionId'] == selectedSubId,
+          orElse: () => <String, dynamic>{},
+        );
+        if (configuredSub.isNotEmpty) {
+          carrier = configuredSub['carrierName'] ?? 'Unknown';
+          finalSubId = selectedSubId;
+        }
+      }
+    } catch (_) {}
+
+    final result = await UssdChannel.sendUssd(
+      ussdCode,
+      subscriptionId: finalSubId,
+      useNormalCall: useNormalCall,
+    );
+    final success = result['success'] ?? false;
+    final responseMsg = result['message'] ?? 'Unknown response';
+
+    final log = UssdLog(
+      timestamp: DateTime.now(),
+      ussdCode: ussdCode,
+      subscriptionId: finalSubId,
+      carrierName: carrier,
+      success: success,
+      message: responseMsg,
+    );
+
+    final logsStr = prefs.getString('logs') ?? '[]';
+    final List<dynamic> jsonList = jsonDecode(logsStr);
+    jsonList.insert(0, log.toJson());
+    if (jsonList.length > 50) jsonList.removeRange(50, jsonList.length);
+    await prefs.setString('logs', jsonEncode(jsonList));
+
+    int failures = prefs.getInt('consecutive_failures') ?? 0;
+    if (success) {
+      await prefs.setInt('consecutive_failures', 0);
+      await prefs.setBool('is_recovery_failed_completely', false);
+    } else {
+      failures++;
+      await prefs.setInt('consecutive_failures', failures);
+      if (failures >= 3) {
+        await prefs.setBool('is_recovery_failed_completely', true);
+        FlutterForegroundTask.updateService(
+          notificationTitle: 'Auto-Recovery Alert',
+          notificationText: 'Recovery failed 3 times. Check data plan manually.',
+        );
+      }
+    }
   }
 }
 

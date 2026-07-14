@@ -1,15 +1,11 @@
-import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:check_balance/models/ussd_log.dart';
 import 'package:check_balance/screens/status_screen.dart';
 import 'package:check_balance/screens/history_screen.dart';
 import 'package:check_balance/screens/settings_screen.dart';
-import 'package:check_balance/services/ussd_channel.dart';
 import 'package:check_balance/services/ussd_service.dart';
 
 void main() async {
@@ -63,7 +59,6 @@ class MainLayout extends StatefulWidget {
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
   bool _phonePermissionDenied = false;
-  StreamSubscription? _receivePortSubscription;
 
   final List<Widget> _screens = const [
     StatusScreen(),
@@ -74,90 +69,12 @@ class _MainLayoutState extends State<MainLayout> {
   @override
   void initState() {
     super.initState();
-    // Re-register the receive port every time the app starts so the running
-    // background task's SendPort always points to this fresh listener.
-    // receivePort getter calls _registerPort() which removes the old mapping
-    // and creates a new one — the task will find it via IsolateNameServer.
-    _receivePortSubscription =
-        FlutterForegroundTask.receivePort?.listen(_onTaskData);
     _checkPermissionsFlow();
   }
 
   @override
   void dispose() {
-    _receivePortSubscription?.cancel();
     super.dispose();
-  }
-
-  // Called when background task sends data via sendPort.send({...})
-  void _onTaskData(dynamic data) {
-    if (data is! Map) return;
-    final map = Map<String, dynamic>.from(data);
-    if (map['type'] == 'dial_ussd') {
-      _handleDialUssd(
-        code: map['code'] as String? ?? '*804#',
-        subscriptionId: map['subscriptionId'] as int?,
-      );
-    }
-  }
-
-  Future<void> _handleDialUssd({
-    required String code,
-    required int? subscriptionId,
-  }) async {
-    // Platform channel calls only work on the main isolate
-    final result = await UssdChannel.sendUssd(code, subscriptionId: subscriptionId);
-    final success = result['success'] as bool? ?? false;
-    final message = result['message'] as String? ?? 'Unknown response';
-
-    String carrier = 'Unknown';
-    try {
-      final subs = await UssdChannel.getActiveSubscriptions();
-      if (subscriptionId != null) {
-        final match = subs.firstWhere(
-          (s) => s['subscriptionId'] == subscriptionId,
-          orElse: () => <String, dynamic>{},
-        );
-        if (match.isNotEmpty) carrier = match['carrierName'] ?? 'Unknown';
-      } else if (subs.isNotEmpty) {
-        final def = subs.firstWhere(
-          (s) => s['isDefaultData'] == true,
-          orElse: () => subs.first,
-        );
-        carrier = def['carrierName'] ?? 'Unknown';
-      }
-    } catch (_) {}
-
-    final prefs = await SharedPreferences.getInstance();
-    final log = UssdLog(
-      timestamp: DateTime.now(),
-      ussdCode: code,
-      subscriptionId: subscriptionId,
-      carrierName: carrier,
-      success: success,
-      message: message,
-    );
-    final logsStr = prefs.getString('logs') ?? '[]';
-    final List<dynamic> jsonList = jsonDecode(logsStr);
-    jsonList.insert(0, log.toJson());
-    if (jsonList.length > 50) jsonList.removeRange(50, jsonList.length);
-    await prefs.setString('logs', jsonEncode(jsonList));
-
-    int failures = prefs.getInt('consecutive_failures') ?? 0;
-    if (success) {
-      await prefs.setInt('consecutive_failures', 0);
-      await prefs.setBool('is_recovery_failed_completely', false);
-    } else {
-      failures++;
-      await prefs.setInt('consecutive_failures', failures);
-      if (failures >= 3) {
-        await prefs.setBool('is_recovery_failed_completely', true);
-        FlutterForegroundTask.updateService(
-          notificationTitle: 'Auto-Recovery Alert',
-          notificationText: 'Recovery failed 3 times. Check data plan manually.',
-        );
-      }
-    }
   }
 
   Future<void> _checkPermissionsFlow() async {
