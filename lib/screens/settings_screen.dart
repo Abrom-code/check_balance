@@ -51,7 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _isAutoRecoveryEnabled = prefs.getBool('auto_recovery_enabled') ?? true;
           _selectedSimId = prefs.getInt('selected_subscription_id') ?? -1;
           _ussdController.text = prefs.getString('ussd_code') ?? '*804#';
-          _cooldownController.text = (prefs.getInt('cooldown_minutes') ?? 5).toString();
+          _cooldownController.text = (prefs.getInt('cooldown_seconds') ?? 15).toString();
           _activeSubscriptions = activeSubscriptions;
           _useNormalCall = prefs.getBool('use_normal_call') ?? false;
         });
@@ -83,8 +83,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await prefs.setString('ussd_code', _ussdController.text.trim());
       await prefs.setBool('use_normal_call', _useNormalCall);
 
-      final cooldownValue = int.tryParse(_cooldownController.text.trim()) ?? 5;
-      await prefs.setInt('cooldown_minutes', cooldownValue);
+      final cooldownValue = int.tryParse(_cooldownController.text.trim()) ?? 15;
+      await prefs.setInt('cooldown_seconds', cooldownValue);
 
       // Force background service reload if it's currently running
       final isRunning = await UssdService.isServiceRunning();
@@ -294,14 +294,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 20),
 
                   // Cooldown Field
-                  const Text('Cooldown Interval (minutes)', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                  const Text('Cooldown Interval (seconds)', style: TextStyle(color: Colors.grey, fontSize: 13)),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _cooldownController,
                     keyboardType: TextInputType.number,
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      hintText: 'e.g. 5',
+                      hintText: 'e.g. 15',
                       filled: true,
                       fillColor: Colors.black12,
                       border: OutlineInputBorder(

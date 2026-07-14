@@ -108,21 +108,13 @@ class UssdTaskHandler extends TaskHandler {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
     final lastAttempt = prefs.getInt('last_attempt_timestamp') ?? 0;
-    final cooldownMins = prefs.getInt('cooldown_minutes') ?? 5;
-    if (nowMs - lastAttempt < cooldownMins * 60 * 1000) return;
-
-    final hourlyStr = prefs.getString('hourly_attempts') ?? '[]';
-    List<int> hourlyTimestamps = List<int>.from(jsonDecode(hourlyStr));
-    final oneHourAgo = nowMs - (60 * 60 * 1000);
-    hourlyTimestamps = hourlyTimestamps.where((ts) => ts > oneHourAgo).toList();
-    if (hourlyTimestamps.length >= 3) return;
+    final cooldownSecs = prefs.getInt('cooldown_seconds') ?? 15;
+    if (nowMs - lastAttempt < cooldownSecs * 1000) return;
 
     final selectedSubId = prefs.getInt('selected_subscription_id') ?? -1;
     final ussdCode = prefs.getString('ussd_code') ?? '*804#';
 
     // Stamp immediately to prevent double-triggering
-    hourlyTimestamps.add(nowMs);
-    await prefs.setString('hourly_attempts', jsonEncode(hourlyTimestamps));
     await prefs.setInt('last_attempt_timestamp', nowMs);
 
     // Send to main isolate via SendPort — platform channels only work there
@@ -150,7 +142,7 @@ class UssdService {
         playSound: false,
       ),
       foregroundTaskOptions: ForegroundTaskOptions(
-        interval: 10000,
+        interval: 5000,
         autoRunOnBoot: true,
         allowWakeLock: true,
         allowWifiLock: true,
